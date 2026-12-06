@@ -15,7 +15,7 @@ import ModalPlanner2 from "../../../Modals/ModalPlanner2";
 
 
 /* DEPENDENCIAS */
-import {useState,useEffect,useContext,useRef} from 'react'
+import {useState,useEffect,useContext,useRef,useMemo} from 'react'
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import {toast} from 'react-hot-toast'
@@ -30,8 +30,17 @@ import { shiftsApi } from '../../../../api/shifts';
 import { substitutionsApi } from '../../../../api/substitutions';
 import { isBalancerUser } from '../../../../api/payroll';
 import { mismoDia } from '../../../../utils/plannerStack';
+import {
+  etiquetaProyeccion,
+  proyectarRotacion,
+} from '../../../../utils/rotationForecast';
 import { useAbsencePeriods } from '../../../../Custom_Hooks/useAbsencePeriods';
 import { obtenerEstadoAusencia } from '../../../../utils/absenceStatus';
+import {
+  mensajeReplicaNoCompatible,
+  mismaClaseDia,
+  origenReplicaPorDefecto,
+} from '../../../../utils/replicationDayType';
 
 /* Helpers para normalizar fechas y trabajar siempre con medianoche local */
 const inicioDelDia = (fecha) => {
@@ -137,23 +146,6 @@ export default function Listado() {
 
 
   //Variables 
-  let DiaClave;
-  let DiaClaveFS;
-
-  let totalSche;
-  let totalScheFS;
-  
-  let totalGP;
-  let totalGPFS;
-  
-  let actual;
-  let actualFS;
-  
-  let globalIdGroup;
-  let arrayVariables = [];
-  
-  let globalDomingos;
-  
   let auxi = 0;
   
   let idGroupGlobal = "";
@@ -203,6 +195,32 @@ export default function Listado() {
         String(turno?.ID_user) === String(idUsuario) &&
         mismoDia(turno?.Fecha_clave, fechaBarra)
     );
+
+  //Proyección de la rotación de todo el personal para la fecha de la barra.
+  //Sábado y domingo usan rotationsManagerFs; el resto, rotationsManager.
+  const proyeccionesRotacion = useMemo(() => {
+    const porPersona = new Map();
+    let semanas = null;
+
+    (data1 ?? []).forEach((persona) => {
+      const proyeccion = proyectarRotacion({
+        persona,
+        rotationsManager: data2 ?? [],
+        rotationsManagerFs: data5 ?? [],
+        rotations: data4 ?? [],
+        fecha: fechaBarra,
+        grupoId: persona?.grupoID,
+      });
+
+      porPersona.set(String(persona?._id), proyeccion);
+
+      if (semanas === null && Number.isFinite(proyeccion?.semanas)) {
+        semanas = proyeccion.semanas;
+      }
+    });
+
+    return { porPersona, semanas: semanas ?? 0 };
+  }, [data1, data2, data4, data5, fechaBarra]);
 
   const estaAsignadoComoSustituto = (idUsuario) =>
     (Array.isArray(data13) ? data13 : []).some(
@@ -339,399 +357,12 @@ const save = ()=>{
 //END-FUNCIONES
 
 
-/* ********************************************************************************************************************* */
- /* OPERACIONES PARA LA GESTION DE TURNOS */
-
- const entre = (idUsuario,FECHAINICIO,FECHAFINAL)=>{
-  console.log("LA FECHA ACTUAL CORRESPONDE A LA SEMANA ACTUAL " + new Date(FECHAINICIO).toDateString() + " ---- " + new Date(FECHAFINAL).toDateString())
-  
-  let turno = "";
-
-  //HAGO LA OPERACION PARA TRAER EL TURNO EN EL QUE DEBE ESTAR EL USUARIO EN LA SEMANA QUE ES (ACTUAL) POR QUE ESTA "ENTRE"
-  data2?.map((rotationsManager)=>(
-    idUsuario==rotationsManager.userId && (turno = rotationsManager.SchemaName)
-  ))
-
-  if(turno=="NombreSchema")
-  {
-    turno="No se han asignado rotaciones para este usuario";
-  }
-  
-
-  return turno + "  ----- " + "Semana actual"
-
-}
-
-const ciclo = (totalgrupo,actual,domingos,idGrupo,isFijo,nombre)=>{
-
-  let index = 0;
-  let turno = "";
-  
-  //ordenamos de menor a mayor el array de turnos variables
-  arrayVariables.sort(function(a,b){return a-b})
-  
-  
-  //Numero de semanas transcurridas (actual aumentado progresivamente)
-  for(let i=0; i<domingos; i++ )                                                     
-  {
-    //Procedimiento exclusivo para los turnos que NO son fijos 
-    if(isFijo == false)  
-    {
-    
-      let contador = 1;
-      for (let a = 0; a < arrayVariables.length; a++)
-      {
-        if (contador == arrayVariables.length) 
-        {
-          index = arrayVariables[0];
-          a = arrayVariables.length;
-          actual = index;
-        }
-
-        else{
-          if (actual == arrayVariables[a]) 
-          {
-            index = arrayVariables[a+1];
-            a = arrayVariables.length;
-            actual=index;
-          }
-        }
-
-        contador++;
-        
-      }
-     
-    }
-
-    //Procedimiento exclusivo para los turnos que SI son fijos 
-    else if(isFijo == true)
-    {
-        index=actual;
-    }
-
-    else{
-      console.log("isfijo no se definio");
-    }
-
-    
-
-  }
-  
-
-  arrayVariables=[]; 
-
-
-
-
-
-
-
-
-
-
-  //-------------------------------------------------------------------------------------------------------------------------------
-     //Segun el index obtenido busco el nombre del schema y lo muestro 
-  //-------------------------------------------------------------------------------------------------------------------------------
-  data4?.map((schemas)=>
-  (
-    idGrupo == schemas.Grupo_ID && schemas.Order == index && schemas.Tipo == "Entre Semana" &&
-      (turno = schemas.Nombre)
-    
-  ))
-
-  
-
-  //para el proceso de turno fijo debo validar si isfijo == a true, false o undefined  
-  return turno;  /*+ "  ----- " + (domingos == 0 ? "Semana actual" :  domingos == 1 ? domingos +" Semana " : domingos + " Semanas ");*/
-}
-
-
-
-
-
-
-
-
-
-const cicloFS = (totalgrupo,actual,domingos,idGrupo)=>{
-
-  let index = 0;
-  let turno;
-
-  //esta es la operacion que debe devolver el index del schema en el que deberia estar el trabajador un fin de semana
-  for(let i=0; i<=domingos; i++ )
-  {
-    index = actual ++;
-
-    if(index >= totalgrupo)
-    {
-      actual = 1;
-    }
-
-  }
-
-  //Segun el index obtenido busco el nombre del schema de fin de semana y lo muestro 
-  data4?.map((schemas)=>(
-    idGrupo == schemas.Grupo_ID && schemas.Order == index && schemas.Tipo == "Fin de Semana" &&
-      (turno = schemas.Nombre)
-    
-  ))
- 
-   return turno + " ____________________" + "( "+ domingos +  ( domingos == "1" ? " Fin de Semana )" : " Fines de Semana)");
-
-}
-
-const antes = (FECHAINICIO,FECHAFINAL)=>{
-  //para el antes debo contar cuantas semanas han pasado desde la registrada hasta la semana actual y hacer la operacion correcta
-  //para dejar al dia la rotacion correcta de los turnos
-
-  console.log("Entró a ANTES")
-  return "Respuesta desde antes"
-}
-
-
- const despues = (FECHAINICIO,FECHAFINAL,DIACLAVE,TOTALSCHEMA,TOTALGP,ACTUAL,idUsuario)=>{
-  //para el despues tambien debo contar cuantas semanas han pasado y hacer la operacion correcta simplemete que no debo actualizar nada 
-  //en la base de datos si no solo mostrar en que turno estaria el trabajador para esa fecha
-
-  //OBTENGO LA DIFERENCIA EN DIAS DE LA FECHA FUTURA  Y EL DIA CLAVE
-  let fechaInicio = new Date(new Date(DIACLAVE).getTime()).setHours(0,0,0,0);
-  let fechaFin    = new Date(new Date(fechaBarra).getTime()).setHours(0,0,0,0);
-
-  let diff = fechaFin - fechaInicio;
-  let diasPasados = diff/(1000*60*60*24) // (1000*60*60*24) --> milisegundos -> segundos -> minutos -> horas -> días
-  //console.log("Dias pasados "+diasPasados + " -- " + new Date(DIACLAVE).toDateString());  
-
-  //ya que tengo los dias que han pasado, debo calcular cuantas semanas han pasado
-  let Domingos = 0;
-
-  for (let index = 1; index <= diasPasados; index++) 
-  {
-     let fecha = new Date (new Date(DIACLAVE).setHours(0,0,0,0)).setDate(new Date(DIACLAVE).getDate()+index)
-     
-     if(new Date(fecha).getDay()==0) //cero es el dia domingo
-     {
-        Domingos++;
-        globalDomingos=Domingos;
-     }
-
-  }
-
-  
-
-  //Por ultimo hagao las operaciones para saber en que turno estaria el trabajador en la fecha escogida
-    let pronostico;
-    
-    //hago el pronostico 
-    data2?.map((rotationsManager)=>(
-      idUsuario==rotationsManager.userId && (
-       pronostico=ciclo(rotationsManager.totalGrupo,rotationsManager.actual,Domingos,rotationsManager.groupId,rotationsManager.fijo,rotationsManager.userName)
-      )
-    ))
-
-
-    return pronostico;
-  
-  
-  
-}
-
-const despuesFS = (FECHAINICIO,FECHAFINAL,DIACLAVE,TOTALSCHEMA,TOTALGP,ACTUAL,idUsuario)=>{
-  
-  //PROCEDIMIENTOS PARA ROTACION DE FIN DE SEMANA
-  //----------------------------------------------------------------------------------------------------------------
-
-  //DIACLAVEFS OK
-  //TOTALSCHEMA OK -- PERO DEBO REALIZAR LA TAREA PENDIENTE DEL NOTEPAD (OJO)
-  //TOTALGP OK     -- PERO OJO CON LA TAREA QUE ESTA PENDIENTE DEL NOTEPAD RESPECTO A LA CANTIDAD DE USUARIOS DEL GRUPO
-  //ACTUAL OK
-  //FECHAINICIO OK
-  //FECHAFINAL OK
-
-  let pronostico;
-
-  //OBTENGO LA DIFERENCIA EN DIAS DE LA FECHA FUTURA  Y EL DIA CLAVE
-  let fechaInicio = new Date(new Date(DIACLAVE).getTime()).setHours(0,0,0,0);
-  let fechaFin    = new Date(new Date(fechaBarra).getTime()).setHours(0,0,0,0);
-
-  let diff = fechaFin - fechaInicio;
-  let diasPasados = diff/(1000*60*60*24) // (1000*60*60*24) --> milisegundos -> segundos -> minutos -> horas -> días
-
-  //ya que tengo los dias que han pasado, debo calcular cuantas semanas han pasado
-  let Domingos = 0;
-
-  for (let index = 1; index <= diasPasados; index++) 
-  {
-     let fecha = new Date (new Date(DIACLAVE).setHours(0,0,0,0)).setDate(new Date(DIACLAVE).getDate()+index)
-     
-     if(new Date(fecha).getDay()==0) //cero es el dia domingo
-     {
-        Domingos++;
-     }
-
-  }
-
-
-  //Por ultimo hagao las operaciones para saber en que turno estaria el trabajador en la fecha escogida
-  //hago el pronostico 
-
-  data5?.map((rotationsManagerFS)=>(
-    idUsuario==rotationsManagerFS.userId && (
-     pronostico=cicloFS(rotationsManagerFS.totalGrupo,rotationsManagerFS.actual,Domingos,rotationsManagerFS.groupId)
-    )
-  ))
-
-
-    return pronostico;
-  
-}
-
-
-const getStack = ()=>{
-  return "Si hay datos";
-}
-
-
-const noStack = ()=>{
-  return "-------- Sin Definir --------" ;
-}
-
-
-
-const tareaStack = (nombreEsquema,payrollID)=>{
- return nombreEsquema
-
-}
-
-
- const Pronostico = (PAYROLLID)=>{
-  data2.map((rotationsManager)=>(
-    PAYROLLID == rotationsManager.userId  &&  
-
-      //TRAIGO LA INFORMACION NECESARIA PARA LUEGO USARLA
-      //Traigo el dia clave
-      (
-        DiaClave = new Date(rotationsManager.dayKey).setHours(0,0,0,0),
-        totalSche = rotationsManager.totalSchema,
-        totalGP = rotationsManager.totalGrupo,
-        actual = rotationsManager.actual,
-        globalIdGroup = rotationsManager.groupId
-      ) 
-      
-  ))
-
-  //creo un nuevo arreglo con los datos de turnos variables para enviarlos a ciclo, y excluyo el actual 0 que es para las personas desactivadas
-    data2?.map((RM)=>(
-      RM.groupId == globalIdGroup && RM.fijo == false && RM.actual != 0
-      ? arrayVariables.push(RM.actual)
-      :null
-   ))
-
-
-  data5.map((rotationsManagerFS)=>(
-    PAYROLLID == rotationsManagerFS.userId  &&  
-
-      //TRAIGO LA INFORMACION NECESARIA DE FIN DE SEMANA PARA LUEGO USARLA
-      //Traigo el dia clave
-      (
-        DiaClaveFS = new Date(rotationsManagerFS.dayKey).setHours(0,0,0,0),
-        totalScheFS = rotationsManagerFS.totalSchema,
-        totalGPFS = rotationsManagerFS.totalGrupo,
-        actualFS = rotationsManagerFS.actual
-      ) 
-      
-  ))
-
-
-
-  //OPERACIONES PARA DETERMINAR LOS RANGOS DE LA SEMANA EN QUE SE ENCUENTRA EL TRABAJADOR
-  /***************************************************************************************** */
-
-  //DayKey aumentado 8 dias, es decir una semana
-  let daykeyPlus = new Date(DiaClave).setDate(new Date(DiaClave).getDate()+8);
-
-  //Traer cual es el nombre del dia "Lunes..martes.." del dayKey  1 Lunes, 2 Martes, 3 Miercoles, 4 Jueves, 5 Viernes, 6 Sabado, 0 Domingo
-  let NombreDia = new Date(DiaClave).getDay();
-
-  //Traigo el # del dia "1,3,5" del dayKey
-  let diaDayKey = new Date(DiaClave).getDate();
-
-  //Traigo el mes "0,1,2 hasta 11 que es diciembre" del dayKey
-  let mesDayKey = new Date(DiaClave).getMonth();
-
-  //Traigo el año del dayKey
-  let añoDayKey = new Date(DiaClave).getFullYear();
-
-
-   //VALIDACION PARA SABER SI EL DIA DEL (diaclave) ESTA ENTRE SEMANA O FIN DE SEMANA
-        //--------------------------------------------------------------------------
-        //Defino la nueva fecha de inicio de y fin de semana segun DiaClave
-        let fechaInicioSemana;
-        let fechaFinalSemana;
-
-        let respuesta;
-
-         /*Esta instruccion define un dia entre semana, es decir de lunes a viernes*/
-         NombreDia <= 5 && NombreDia >= 1 
-         ? NombreDia == 1 ? (fechaInicioSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()+0) , fechaFinalSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()+4)) :     //Lunes
-           NombreDia == 2 ? (fechaInicioSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()-1) , fechaFinalSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()+3)) :     //Martes
-           NombreDia == 3 ? (fechaInicioSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()-2) , fechaFinalSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()+2)) :     //Miercoles
-           NombreDia == 4 ? (fechaInicioSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()-3) , fechaFinalSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()+1)) :     //Jueves
-           NombreDia == 5 ? (fechaInicioSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()-4) , fechaFinalSemana = new Date(DiaClave)): null                                         //Viernes
-
-           //Como no es entre semana si no (6) que es sabado, o (0) que es domingo pues seteo como corresponde
-         :  
-            NombreDia == 6 ? (fechaInicioSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()-5) , fechaFinalSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()-1)) :          //Sabado
-            NombreDia == 0 ? (fechaInicioSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()-6) , fechaFinalSemana = new Date(DiaClave).setDate(new Date(DiaClave).getDate()-2)) : null     //Domingo           
-
-
-        //Ya obtenido las fechas de inicio y final de la semana segun el dia clave procedo a operar con la fecha actual según sea el caso "menor,actual,mayor (antes-entre-despues)" - es necesario recordar
-        //que des alguna de estas tres opciones por el dia actual con respecto al dia clave ejemplo:  si el dia actual es menor que el dia clave entonces se usara la funcion "antes", si el dia actual es
-        //mayor al dia clave, se usara la funcion despues, y si el dia actual corresponde a la semana del dia clave, se usara la funcion "entre"
-        
-        let fechaActual = new Date(fechaBarra).setHours(0,0,0,0);
-
-          //validacion 1 (si la fecha actual eesta dentro de del rango de fechas de inicio y final del dia clave)
-          fechaActual >= fechaInicioSemana && fechaActual <= fechaFinalSemana 
-          ? 
-            //La fecha actual esta dentro del rango de inicio y final 
-            //NO HAGO NADA YA QUE LA INFORMACION EN LA BASE DE DATOS DEBE SEGUIR IGUAL
-            respuesta = entre(PAYROLLID,fechaInicioSemana,fechaFinalSemana)
-            
-          : 
-            //La fecha actual NO esta dentro del rango de inicio y final, y como no corresponde, entonces valido si es menor o mayor
-            fechaActual < fechaInicioSemana
-            ?
-              //Es MENOR pero debo preguntar si es sabado o domingo para operar segun corresponda
-              new Date().getDay() == 6 || new Date().getDay() == 0 
-              ?
-                console.log("La fecha actual es menor y es fin de semana " + new Date(fechaInicioSemana).toLocaleString() + "--" + new Date(fechaFinalSemana).toLocaleString())
-              :
-              
-              //console.log("La fecha actual es menor y entre semana " + new Date(fechaInicioSemana).toLocaleString() + "--" + new Date(fechaFinalSemana).toLocaleString()) 
-              respuesta = antes()
-              
-            : 
-              //Es MAYOR pero debo preguntar si es sabado o domingo para operar segun corresponda
-              fechaActual > new Date(fechaFinalSemana).setHours(0,0,0,0)  
-            &&
-          
-                new Date().getDay() == 6 || new Date().getDay() == 0 
-                 ?
-                   //-------------------------------------------------------------------------------
-                    //ES SABADO O DOMINGO ENTONCES APLICO LA LOGICA PARA FINES DE SEMANA
-                   //-------------------------------------------------------------------------------
-
-                   respuesta = despuesFS(fechaInicioSemana,fechaFinalSemana,DiaClaveFS,totalScheFS,totalGPFS,actualFS,PAYROLLID)
-                 : 
-                     respuesta = despues(fechaInicioSemana,fechaFinalSemana,DiaClave,totalSche,totalGP,actual,PAYROLLID)
-
-
-            return respuesta;
- } 
-
-
- /* END - OPERACIONES PARA LA GESTION DE TURNOS  */
+ //La proyección ya distingue entre semana y fin de semana, y nunca es undefined.
+ const Pronostico = (PAYROLLID) =>
+   etiquetaProyeccion(
+     proyeccionesRotacion.porPersona.get(String(PAYROLLID))
+   );
+/* END - OPERACIONES PARA LA GESTION DE TURNOS  */
  /* ********************************************************************************************************************* */
 
  const getColorPrimary = (nombreEvent)=>{
@@ -1489,7 +1120,7 @@ const getMinutes = (fecha) =>{
     return <div className="contentListado" key={`content-${payrollId}`}>
       {
          data7?.map((shift)=>(
-          shift.ID_user == payrollId && (new Date(shift.Fecha_clave).toLocaleDateString() == new Date(fechaBarra).toLocaleDateString())
+          shift.ID_user == payrollId && mismoDia(shift.Fecha_clave, fechaBarra)
           ?   
               <ul className="ulEvent" key={`ul-shift-${shift._id}`}>
                 {
@@ -1510,13 +1141,7 @@ const getMinutes = (fecha) =>{
         <ul className="ulEvent" key={`ul-saved-${payrollId}`}>
           <li className="liEventTipe0" onClick={() => setModal2(!modal2)} key={`li-saved-${payrollId}`}>
                   <a href="#" className="event" key={`a-saved-${payrollId}`}> 
-                    {
-                      data2?.map((rotationsManager)=>(
-                        payrollId == rotationsManager.userId && saved == true 
-                        ? <span key={`span-rot-${rotationsManager._id}`}>{Pronostico(payrollId)}</span>
-                        : null
-                      ))
-                    }
+                    <span key={`span-rot-${payrollId}`}>{Pronostico(payrollId)}</span>
                   </a>
            </li>
         </ul>
@@ -2014,6 +1639,17 @@ const handleFechaOrigenChange = (date) => {
 
   const fecha = inicioDelDia(date);
 
+  //Solo se replica entre días del mismo tipo (semana con semana, finde con finde).
+  if (!mismaClaseDia(fecha, fechaBarra)) {
+    Swal.fire({
+      icon: "warning",
+      title: "Día no compatible",
+      text: mensajeReplicaNoCompatible(fecha, fechaBarra),
+      footer: '<h6>Gestión Manager Citytv</h6>',
+    });
+    return;
+  }
+
   if (esFechaValida(fechaBarra) && fecha.getTime() >= inicioDelDia(fechaBarra).getTime()) {
     Swal.fire({
       icon: "warning",
@@ -2028,7 +1664,7 @@ const handleFechaOrigenChange = (date) => {
   cargarTurnosOrigen(fecha);
 };
 
-//Abre la ventana proponiendo como origen el día anterior al destino
+//Abre la ventana proponiendo como origen un día anterior del mismo tipo
 const abrirVentana = () => {
   if (replicandoRef.current || limpiandoRef.current) return;
 
@@ -2042,7 +1678,7 @@ const abrirVentana = () => {
     return;
   }
 
-  const origenPorDefecto = sumarDias(fechaBarra, -1);
+  const origenPorDefecto = origenReplicaPorDefecto(fechaBarra);
 
   setStarIn(origenPorDefecto);
   setTurnosOrigen([]);
@@ -2099,6 +1735,17 @@ const replicarTurnos = async () => {
 
   const destino = inicioDelDia(fechaBarra);
   const origen = inicioDelDia(starIn);
+
+  //Regla de negocio: fin de semana solo desde fin de semana y semana desde semana.
+  if (!mismaClaseDia(origen, destino)) {
+    Swal.fire({
+      icon: "warning",
+      title: "Día no compatible",
+      text: mensajeReplicaNoCompatible(origen, destino),
+      footer: '<h6>Gestión Manager Citytv</h6>',
+    });
+    return;
+  }
 
   if (origen.getTime() >= destino.getTime()) {
     Swal.fire({
@@ -2355,6 +2002,10 @@ const limpiarDiaActual = async () => {
           <p className='ventana_fecha'>
             Día a replicar: {formatearFecha(starIn)}
           </p>
+          <p className='ventana_nota'>
+            La réplica solo se permite entre días del mismo tipo: fin de semana
+            con fin de semana y entre semana con entre semana.
+          </p>
           <h2 className='ventana_titulo'>
             {cargandoOrigen ? "Cargando turnos..." : `${turnosOrigen.length} turnos registrados`}
           </h2>
@@ -2368,6 +2019,7 @@ const limpiarDiaActual = async () => {
             showYearDropdown
             scrollableYearDropdown
             maxDate={esFechaValida(fechaBarra) ? sumarDias(fechaBarra, -1) : undefined}
+            filterDate={(date) => mismaClaseDia(date, fechaBarra)}
             disabled={replicando || limpiando}
           />
 
@@ -2446,7 +2098,7 @@ const limpiarDiaActual = async () => {
       ))}
 
       <div className="semanasPasadas">
-        {globalDomingos + " Semanas"}
+        {proyeccionesRotacion.semanas + " Semanas"}
       </div>
 
      <div className="sectionSave">

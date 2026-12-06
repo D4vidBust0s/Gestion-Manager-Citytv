@@ -8,12 +8,14 @@ import PropTypes from "prop-types";
 import Sidebar from '/src/Components/Sidebar-Section/Sidebar';
 import Top from '../../Components/Body-Section/Top/Top';   
 import Footer from '../../Components/Body-Section/Footer/Footer';
+import Watermark from '../../Components/Brand/Watermark';
 import Modal1 from '../../Components/Modals/ModalPlanner1';
 import Rules from '../../Components/Body-Section/Operations/Rules/Rules';
 import Programs from '../../pages/Programs/Programs';
 import PayrollManger from '../../pages/Payroll-manager/PayrollManager';
 import Groups from '../../pages/Groups/Groups';
 import Rotations from '../../pages/Rotations/Rotations';
+import SpecialRotations from '../../pages/SpecialRotations/SpecialRotations';
 
 
 /*Pages */
@@ -39,6 +41,9 @@ import Tasks from '../../pages/Tasks/Task';
 import Compensatory from '../../pages/Compensatory/Compensatory';
 import Rutas from '../../pages/Routes/Routes';
 import Activos from '../../pages/Activos/ActivosPage';
+import Users from '../../pages/Users/Users';
+import Inquiries from '../../pages/Inquiries/InquiriesPage';
+import CustomQuery from '../../pages/Inquiries/CustomQueryPage';
 
 /* Dependencias */
 import axios from "axios";
@@ -315,12 +320,16 @@ useEffect(()=>{
             <Route path="/payroll-manager" element={<PayrollManger />} />
             <Route path="/groups" element={<Groups />} />
             <Route path="/rotation" element={<Rotations />} />
+            <Route path="/special-rotations" element={<SpecialRotations />} />
+            <Route path="/users" element={<Users />} />
             <Route path="/permissions" element={<Permissions />} />
             <Route path="/incapacity" element={<Incapacity />} />
             <Route path="/recess" element={<Recess />} />
             <Route path="/licenses" element={<Licenses />} />
             <Route path="/breaks" element={<Breaks />} />
             <Route path="/balancer" element={<Balancer />} />
+            <Route path="/inquiries" element={<Inquiries />} />
+            <Route path="/inquiries/custom" element={<CustomQuery />} />
             <Route path="/user-balancers" element={<UserBalancer />} />
             <Route path="/programmer" element={<Programmer />} />
             <Route path="/consolidate" element={<Consolidate />} />
@@ -334,6 +343,7 @@ useEffect(()=>{
             <Route path="*" element={<NotFound />} />
           </Routes>
         </div>
+        <Watermark />
       </div>
     </BrowserRouter>
     </RequirementsProvider>

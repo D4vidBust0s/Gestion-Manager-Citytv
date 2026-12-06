@@ -29,7 +29,7 @@ import { AuxSustitutions} from '../../../../context/AuxSustitutionsProvider';
 import { PronosticoContext } from '../../../../context/PronosticoTurnosProvider';
 import { isBalancerName, isBalancerUser } from '../../../../api/payroll';
 import { FiRepeat } from 'react-icons/fi';
-import { mismoDia } from '../../../../utils/plannerStack';
+import { aFecha, mismoDia } from '../../../../utils/plannerStack';
 import { obtenerEstadoAusencia } from '../../../../utils/absenceStatus';
 import { calcularAlertaContrato } from '../../../../utils/contractAlert';
 
@@ -653,11 +653,18 @@ const noExist = () =>{
       diasPeriodo: reglaAlerta?.DiasPeriodo,
     });
 
+    //El turno fijo solo existe entre semana: en fin de semana el ícono no aplica.
+    const esFinDeSemanaBarra = [0, 6].includes(
+      aFecha(fechaBarra)?.getDay() ?? -1
+    );
+
     return <ul className="ulMain" key={pid}>
       <li className={permissions == 1 ? "liMain-var1" :  incapacitado == 1 ? "liMain-var2" : licensia == 1 ? "liMain-var3" : vacaciones == 1 ? "liMain-var4" : breaks == 1 ? "liMain-var5" : compensatorio == 1 ? "liMain-var7" : cargo == "USERBALANCER" ? "liMain-var6": "liMain"} key={pid}  onClick={() => manejarClickUsuario(pid,pn,pa,subgrupo,cargo,pg,grupoid,sustitucionesPersona) }>
         {
           data7?.map((rm)=>(
-            rm.userId == pid && rm.fijo == true 
+            !esFinDeSemanaBarra &&
+            rm.userId == pid &&
+            (rm.fijo === true || rm.fijo === "true" || rm.fijo === 1)
             ?
             <span key={rm._id}> 
               <img src={target} alt="fijo" className='target'/>

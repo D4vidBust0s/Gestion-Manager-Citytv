@@ -1,9 +1,11 @@
 import { Link, useLocation } from 'react-router-dom'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import PropTypes from 'prop-types'
 import Swal from 'sweetalert2'
 import { useChat } from '../../context/ChatContext'
 import { useRequirements } from '../../context/RequirementsProvider'
+import { getCurrentUser } from '../../utils/currentUser'
+import { esAdministrador } from '../../config/roles'
 import styled from 'styled-components'
 
 /* Estilos */
@@ -22,7 +24,7 @@ import sun from '../../assets/sun.svg'
 import employee from '../../assets/employee.svg'
 import payroll from '../../assets/payroll.svg'
 import inquiries from '../../assets/inquiries.svg'
-import reports from '../../assets/reports.svg'
+import specialRotations from '../../assets/special-rotations.svg'
 import tools from '../../assets/tools.svg'
 import mobil from '../../assets/mobil.svg'
 import tools2 from '../../assets/tools2.svg'
@@ -37,6 +39,9 @@ function Sidebar({ onLogout, collapsed = false, onToggleCollapsed }) {
 
   // Contador compartido de requerimientos: el provider lo actualiza en tiempo real
   const { totalRequerimientos, totalPendientes } = useRequirements();
+
+  // La administración de cuentas solo está disponible para administradores.
+  const esAdmin = useMemo(() => esAdministrador(getCurrentUser()), []);
 
   // Manejo de acordeón con auto-colapso exclusivo
   const toggleMenu = (menuName) => {
@@ -77,9 +82,11 @@ function Sidebar({ onLogout, collapsed = false, onToggleCollapsed }) {
       setActiveMenu('employee');
     } else if (['/payroll-main', '/payroll-manager', '/user-balancers'].some((p) => path.startsWith(p))) {
       setActiveMenu('payroll');
+    } else if (path.startsWith('/inquiries')) {
+      setActiveMenu('inquiries');
     } else if (['/balancer'].some((p) => path.startsWith(p))) {
       setActiveMenu('inquiries');
-    } else if (['/rules', '/programs', '/groups', '/rotation'].some((p) => path.startsWith(p))) {
+    } else if (['/rules', '/programs', '/groups', '/rotation', '/users'].some((p) => path.startsWith(p))) {
       setActiveMenu('system');
     }
   }, [location.pathname]);
@@ -380,7 +387,7 @@ function Sidebar({ onLogout, collapsed = false, onToggleCollapsed }) {
               onClick={() => handleGroupClick('inquiries')}
             >
               <img src={inquiries} alt="inquiries" className="list__img" />
-              <span className={`nav__link ${['/balancer'].includes(location.pathname) ? 'nav__link--active' : ''}`}>
+              <span className={`nav__link ${['/balancer', '/inquiries'].some((p) => isPathActive(p)) ? 'nav__link--active' : ''}`}>
                 Inquiries
               </span>
               <img src={arrow} alt="item1" className="list__arrow" />
@@ -388,9 +395,12 @@ function Sidebar({ onLogout, collapsed = false, onToggleCollapsed }) {
 
             <ul className={`list__show ${activeMenu === 'inquiries' ? 'list__show--open' : ''}`}>
               <li className="list__inside">
-                <a href="#" className="nav__link nav__link--inside" onClick={(e) => e.preventDefault()}>
-                  Team Status
-                </a>
+                <Link
+                  to="/inquiries"
+                  className={`nav__link nav__link--inside ${location.pathname === '/inquiries' ? 'nav__link--active' : ''}`}
+                >
+                  Main
+                </Link>
               </li>
 
               <li className="list__inside">
@@ -401,41 +411,33 @@ function Sidebar({ onLogout, collapsed = false, onToggleCollapsed }) {
                   Balancer
                 </Link>
               </li>
+
+              {esAdmin && (
+                <li className="list__inside">
+                  <Link
+                    to="/inquiries/custom"
+                    className={`nav__link nav__link--inside ${isPathActive('/inquiries/custom') ? 'nav__link--active' : ''}`}
+                  >
+                    Custom query
+                  </Link>
+                </li>
+              )}
             </ul>
           </li>
 
-          {/* REPORTS */}
-          <li className="list__item list__item--click">
-            <div
-              className={`list__buttom list__buttom--click ${activeMenu === 'reports' ? 'arrow' : ''}`}
-              onClick={() => handleGroupClick('reports')}
-            >
-              <img src={reports} alt="reports" className="list__img" />
-              <span className="nav__link">
-                Reports
-              </span>
-              <img src={arrow} alt="item1" className="list__arrow" />
+          {/* SPECIAL ROTATIONS */}
+          <li className="list__item">
+            <div className="list__buttom list__buttom--special">
+              <img src={specialRotations} alt="Special rotations" className="list__img" />
+              <Link
+                to="/special-rotations"
+                className={`nav__link nav__link--special ${
+                  isPathActive('/special-rotations') ? 'nav__link--active' : ''
+                }`}
+              >
+                Special rotations
+              </Link>
             </div>
-
-            <ul className={`list__show ${activeMenu === 'reports' ? 'list__show--open' : ''}`}>
-              <li className="list__inside">
-                <a href="#" className="nav__link nav__link--inside" onClick={(e) => e.preventDefault()}>
-                  Main
-                </a>
-              </li>
-
-              <li className="list__inside">
-                <a href="#" className="nav__link nav__link--inside" onClick={(e) => e.preventDefault()}>
-                  Turns
-                </a>
-              </li>
-
-              <li className="list__inside">
-                <a href="#" className="nav__link nav__link--inside" onClick={(e) => e.preventDefault()}>
-                  Advanced
-                </a>
-              </li>
-            </ul>
           </li>
 
           {/* TOOLS */}
@@ -493,7 +495,7 @@ function Sidebar({ onLogout, collapsed = false, onToggleCollapsed }) {
               <img src={tools} alt="tools" className="list__img" />
               <span
                 className={`nav__link ${
-                  ['/rules', '/programs', '/groups', '/rotation'].includes(location.pathname) ? 'nav__link--active' : ''
+                  ['/rules', '/programs', '/groups', '/rotation', '/users'].includes(location.pathname) ? 'nav__link--active' : ''
                 }`}
               >
                 System
@@ -537,6 +539,17 @@ function Sidebar({ onLogout, collapsed = false, onToggleCollapsed }) {
                   Rotations
                 </Link>
               </li>
+
+              {esAdmin && (
+                <li className="list__inside">
+                  <Link
+                    to="/users"
+                    className={`nav__link nav__link--inside ${isPathActive('/users') ? 'nav__link--active' : ''}`}
+                  >
+                    Users
+                  </Link>
+                </li>
+              )}
             </ul>
           </li>
 

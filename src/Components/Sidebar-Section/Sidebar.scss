@@ -130,6 +130,14 @@
     font-weight: 700;
    }
 
+   /* El nombre "Special rotations" es más largo que los demás enlaces
+      directos: se permite partir en dos líneas sin recortar el texto. */
+   .nav__link--special{
+    font-size: .88rem;
+    line-height: 1.12;
+    white-space: normal;
+   }
+
    .list{
     width: auto;
     height: auto;

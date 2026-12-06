@@ -1,0 +1,36 @@
+/* Marca de agua del desarrollador: sutil, fija y sin interacción. */
+
+.marca-agua {
+  position: fixed;
+  right:4rem;
+  bottom: 2rem;
+  z-index: 900;
+  pointer-events: none;
+  user-select: none;
+  font-family: "Montserrat", sans-serif;
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(15, 23, 42, 0.28);
+  white-space: nowrap;
+}
+
+.marca-agua--login {
+  position: absolute;
+  left: 50%;
+  right: auto;
+  bottom: 1.35rem;
+  transform: translateX(-50%);
+  font-size: 0.64rem;
+  letter-spacing: 0.2em;
+  color: rgba(255, 255, 255, 0.48);
+}
+
+@media (max-width: 900px) {
+  .marca-agua {
+    right: 1rem;
+    bottom: 2.4rem;
+    font-size: 0.52rem;
+  }
+}

@@ -5,6 +5,7 @@ import axios from "axios";
 import Swal from "sweetalert2";
 import GM from "../../assets/GM.png"
 import logoGM from "../../assets/Final.png"
+import Watermark from "../../Components/Brand/Watermark";
 import { usuarioPermitido } from "../../config/access";
 
 export default function Login({ onLoginSuccess }) {
@@ -114,6 +115,8 @@ export default function Login({ onLoginSuccess }) {
           </form>
         </div>
       </div>
+
+      <Watermark variante="login" />
     </div>
   );
 }

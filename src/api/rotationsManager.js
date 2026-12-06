@@ -71,6 +71,6 @@ const crearRotationsManagerApi = (resource) => {
 /** Turnos rotativos entre semana */
 export const rotationsManagerApi = crearRotationsManagerApi("rotationsmanager");
 
-/** Turnos fijos de fin de semana */
+/** Rotación de fin de semana (sin turno fijo) */
 export const rotationsManagerFsApi =
   crearRotationsManagerApi("rotationsmanager-fs");

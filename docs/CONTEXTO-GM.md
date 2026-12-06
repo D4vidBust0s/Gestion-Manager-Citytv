@@ -10,6 +10,13 @@
 
 ---
 
+> **Directriz permanente (D-044):** todo cambio funcional o visual en **GM-Activos**
+> debe reflejarse en su **manual de usuario** (`Gm-Activos/docs/manual/`). Ninguna
+> tarea que cambie pantallas, textos visibles, flujos, reglas, roles, rutas o el
+> contrato de la API se considera terminada sin actualizar el capítulo
+> correspondiente y regenerar el PDF. El procedimiento y la lista de qué tocar
+> según el tipo de cambio viven en `Gm-Activos/docs/manual/README.md`.
+
 ## 1. El ecosistema en una frase
 
 Tres aplicaciones hermanas, un solo dueño de la verdad:
@@ -93,7 +100,7 @@ Proyecto independiente en `Desktop\Gm-Activos` (`gm-activos`), corriendo en **:5
 
 **Ya funciona contra la API real:**
 
-- Login con **control de rol**: `Almacenista` (se tolera `Almaceneista`) es el único
+- Login con **control de rol**: `Almacenista` es el único
   rol que entra a GM-Activos; el Administrador/gestor de GM Citytv ya no tiene
   acceso y sigue en el rey. El rechazo se avisa con una alerta (SweetAlert2).
 - Shell idéntico: sidebar colapsable, Top (perfil, reloj, recordatorios), footer
@@ -255,6 +262,9 @@ Lo que ya existe y **hay que respetar**:
 - `src/Components/Modals/ModalPlanner1.jsx` — consume el evento de requerimiento
   desde el planner.
 - `src/pages/Consolidate/` — validación del día trabajado (Validado / Ajustado / No laborado).
+- `src/pages/SpecialRotations/` — seguimiento de rotaciones especiales por grupo y año
+  (calendario, comparación entre años y sugerencia). Es independiente de `Rotations`:
+  no crea turnos ni modifica el planner.
 - `src/api/*` + `socket.io-client` — capa única HTTP y canal de tiempo real.
 
 **Deuda reconocida:** completar la integración del requerimiento aprobado con el
@@ -347,6 +357,36 @@ GM-Intake, GM-Pedidos.
 | D-039 | 2026-11-18 | El personal es **opcional** para aprobar en Programmer y Requirements. Al aprobar sin personal el estado es **Aprobada**; cuando todos los cupos de personal quedan cubiertos, el estado pasa automáticamente a **Agendado**. Asignar o retirar personal después de aprobar recalcula entre Aprobada y Agendado. Programador de Turnos, Consolidate y GM-Activos deben incluir ambos estados operativos. | Vigente |
 | D-040 | 2026-11-18 | Los turnos **Type “Programmer”** guardados en ModalPlanner1 cuentan como asignación real del trabajador en el Programmer: se agregan a la línea de personal de su grupo y puede completar el paso a **Agendado**. Al eliminar el último turno de ese trabajador se libera solo la asignación creada desde el planificador; las asignaciones manuales se conservan. La columna del stack muestra el nombre del programador, no su `_id`. | Vigente |
 | D-041 | 2026-11-18 | Asignar personal desde **Programmer** crea un turno **directo** (`Origen: "programmer-directo"`), sin stack, con la fecha y horas del programador. Si el Programmer está pendiente, el turno se crea al aprobarlo. Retirar el personal elimina solo el turno directo; los stacks creados desde ModalPlanner1 se conservan. Las pantallas muestran el aviso **Programación directa**. | Vigente |
+| D-042 | 2026-11-27 | Los roles canónicos del sistema son **Administrador**, **Ingeniero**, **Almacenista** y **Produccion**. Solo el Administrador puede crear, modificar o eliminar cuentas desde **System → Users**; la API valida el rol real en la base de datos. El rol no es editable desde el perfil del Top (reafirma D-008). La migración deja a David Bustos como Administrador y crea la cuenta de pruebas `nicort` (Nicolas Ortiz, Almacenista). | Vigente |
+| D-043 | 2026-12-01 | El **PIN de entrega de equipos** (`Payroll.pin`, 4 dígitos, inicial `0000`) se configura desde la ficha del trabajador en **GM Citytv → Payroll → Manager**, campo **PIN de equipos**. La ficha individual (`GET /api/payroll/:id`) expone el PIN; los listados de nómina no. Un `PUT` sin `Pin` conserva el valor guardado y un PIN inválido responde `400`. GM-Activos solo lo consume al aceptar con cédula + PIN. | Vigente |
+
+| D-044 | 2026-12-01 | El **manual de usuario de GM-Activos** (`Gm-Activos/docs/manual/`) es parte del entregable y se actualiza con cada cambio: pantallas, textos, flujos, reglas, roles, rutas o contrato de la API. Cada actualización sube la versión del manual, registra el cambio en el control de versiones y regenera el PDF (`npm run manual:pdf`). Autor: David Alexander Bustos Solano, Ingeniero de sistemas. | Vigente |
+
+| D-045 | 2026-12-01 | El rol del almacén se unifica en **`Almacenista`**. Se elimina la variante `Almaceneista` de GM-Activos, GM Citytv, GM-RestApi y la documentación; la migración `npm run migrate:almacen-role` normaliza los registros heredados y las sesiones con esa grafía se rechazan. Deja sin efecto la tolerancia descrita en D-007 y D-032. | Vigente |
+
+| D-046 | 2026-12-06 | **Special rotations** es un módulo propio de GM Citytv para registrar quién cubrió cada fecha especial de una temporada por grupo y año (ej. “Fin de año”), con calendario, comparación entre años y sugerencia. Colección y API propias (`/api/special-rotations`). No crea turnos ni modifica `Rotations`, `RotationsManager`, el planner o la nómina; la sugerencia es asesoría que el gestor aplica y guarda. | Vigente |
+
+| D-047 | 2026-12-06 | En **Special rotations**, el trabajador de un evento puede pertenecer a otra área (sustituto, ej. un luminotécnico en vacaciones cubierto por Sonidistas). Se guarda el área real (`trabajadorGrupoId`/`trabajadorGrupoNombre`). Un trabajador no puede quedar asignado dos veces el mismo día calendario en ninguna área o rotación; la API responde `409` y la interfaz bloquea el guardado. La pantalla no consulta vacaciones automáticamente. | Vigente |
+
+| D-048 | 2026-12-06 | Los **nombres de las rotaciones especiales son reutilizables entre grupos**. La unicidad sigue siendo por grupo + año + nombre; el selector ROTACIÓN reúne los nombres de todas las áreas y marca los que aún no existen en el grupo actual como “otra área”. El botón **Reutilizar de otra área** copia etiquetas y fechas de la misma rotación en otro grupo, ajustadas al año destino y sin responsables, para no repetir la estructura grupo por grupo. | Vigente |
+
+| D-049 | 2026-12-06 | En **Special rotations**, la sugerencia de una rotación guardada se calcula para el **año siguiente**, con las fechas desplazadas y los responsables propuestos; si la rotación visible es un borrador, la sugerencia se calcula para el año del borrador. El botón **Preparar {año}** crea/abre ese borrador y aplica la sugerencia; nunca guarda automáticamente. | Vigente |
+
+| D-050 | 2026-12-06 | **Inquiries** es el módulo de consulta de GM Citytv (`/inquiries`): solo lectura, toda consulta exige periodo y los resultados se muestran en modal y se exportan a Excel y PDF. | Vigente |
+
+| D-051 | 2026-12-06 | El **catálogo de Inquiries** vive en el backend (`/api/inquiries/catalog`) agrupado por familias. La primera entrega incluye 12 consultas P1 (Personal, Programación, Consolidación, Ausencias y Generales); las 27 restantes son P2/P3. | Vigente |
+
+| D-052 | 2026-12-06 | **Custom query** (`/inquiries/custom`) es exclusiva del Administrador: solo lectura, usuario Mongo con rol `read`, colecciones en lista blanca, operadores de escritura prohibidos, límite de 500 filas, 10 segundos y auditoría en `InquiryAudit`. | Vigente |
+
+| D-053 | 2026-12-06 | **Inquiries aplica una lista negra de campos** fuera del alcance del módulo. El catálogo, las exportaciones y Custom query rechazan esos campos antes de ejecutar la consulta o generar el archivo. | Vigente |
+
+| D-054 | 2026-12-06 | El rol **Producción** accede a todas las familias operativas de Inquiries, pero no a **Sistema** ni a **Custom query**. | Vigente |
+
+| D-055 | 2026-12-06 | La exportación de Inquiries se genera en el cliente con `xlsx` 0.20.3 (CDN oficial), `jspdf` y `jspdf-autotable`, cargados por import dinámico. | Vigente |
+
+| D-056 | 2026-12-06 | **Custom query** se habilita con `INQUIRIES_CUSTOM_ENABLED` y solo en red interna/VPN con IP allowlist. Antes de exponerla fuera de la VPN exige JWT o token de servicio. | Vigente |
+
+| D-057 | 2026-12-06 | La marca **Powered by David Bustos** se muestra de forma sutil en el inicio de sesión, el shell y todos los documentos exportados (Excel y PDF). Vive en `src/config/brand.js`; todo exportador nuevo debe usar `dataset.marca`. No altera el layout. | Vigente |
 
 > Regla: toda decisión nueva se agrega aquí con fecha. Lo que no está en esta tabla
 > sigue siendo propuesta, no ley.

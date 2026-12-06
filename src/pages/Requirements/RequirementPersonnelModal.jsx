@@ -190,6 +190,7 @@ export default function RequirementPersonnelModal({
       else if (!cruce) avisos.push("Tiene otro turno ese día");
       if (rotacion.estado === "sin-rotacion") avisos.push("Sin rotación");
       if (rotacion.estado === "antes") avisos.push("Antes del día clave");
+      if (rotacion.esDescanso) avisos.push("Descanso");
       if (rotacion.esFijo) avisos.push("Turno fijo");
       if (sustitucion) avisos.push("Sustitución registrada");
       if (contrato.activa && !contrato.vencido) {
@@ -523,6 +524,8 @@ export default function RequirementPersonnelModal({
                             <span className="requirements-personnel__muted">
                               Sin rotación
                             </span>
+                          ) : fila.rotacion.esDescanso ? (
+                            <strong>Descanso</strong>
                           ) : fila.rotacion.estado === "antes" ? (
                             <span className="requirements-personnel__muted">
                               Antes del día clave

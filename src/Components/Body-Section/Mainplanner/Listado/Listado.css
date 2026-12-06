@@ -684,6 +684,15 @@
   transform: none;
 }
 
+.ventana_nota{
+  max-width: 90%;
+  margin-bottom: 3%;
+  color: #b9b9b9;
+  font-size: .85rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
 .ventana_fecha{
   margin-bottom: 4.5%;
   color: #EB464B;

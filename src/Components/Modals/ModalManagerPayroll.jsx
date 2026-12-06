@@ -9,6 +9,7 @@ import Calendar from "../../assets/Calendar-withe.svg";
 import Mobile from "../../assets/mobile-withe.svg";
 import Documents from "../../assets/document-withe.svg";
 import Enterprise from "../../assets/enterprise.svg";
+import Lock from "../../assets/lock-withe.svg";
 import Pulse from "../../assets/Pulse.svg";
 import Annita from "../../assets/imageLess.jpeg";
 import Pencil from "../../assets/pencil.svg";
@@ -68,6 +69,7 @@ export default function ModalManagerPayroll({ id, op, idGrupo }) {
   const estadoRef = useRef();
   const mainplannerRef = useRef();
   const sbRef = useRef();
+  const pinRef = useRef();
   const fileInputRef = useRef(); // Referencia para el input file oculto
 
   // -------------------------------------------------------------------------------------------------------
@@ -226,6 +228,15 @@ export default function ModalManagerPayroll({ id, op, idGrupo }) {
     }
     */
     else {
+      const pinIngresado = String(pinRef.current?.value ?? "").trim();
+      const pin = pinIngresado || (op == 0 ? "0000" : "");
+
+      if (pin && !/^\d{4}$/.test(pin)) {
+        toast.error("El PIN debe tener 4 dígitos");
+        pinRef.current.focus();
+        return;
+      }
+
       try {
         if (op == 0) {
           const response = await payrollApi.create({
@@ -255,6 +266,7 @@ export default function ModalManagerPayroll({ id, op, idGrupo }) {
             SubGrupo: parseInt(sbRef.current.value) || 1,
             Temporal: temporal,
             foto: foto === Annita ? "" : foto, // Guardamos la foto si se seleccionó una
+            Pin: pin,
           });
 
           const newUserId = response?._id;
@@ -295,6 +307,7 @@ export default function ModalManagerPayroll({ id, op, idGrupo }) {
             SubGrupo: parseInt(sbRef.current.value) || 1,
             Temporal: temporal,
             foto: foto === Annita ? "" : foto,
+            Pin: pin || undefined,
           });
 
           await actualizar();
@@ -348,6 +361,7 @@ export default function ModalManagerPayroll({ id, op, idGrupo }) {
       if (estadoRef.current) estadoRef.current.value = String(dataDos.activo);
       if (mainplannerRef.current) mainplannerRef.current.value = dataDos.mainplanner || "Main planner 1";
       if (sbRef.current) sbRef.current.value = dataDos.subGrupo || 1;
+      if (pinRef.current) pinRef.current.value = dataDos.pin || "0000";
 
       if (dataDos.fechaDeNacimiento) {
         setStartDateNacimiento(new Date(dataDos.fechaDeNacimiento));
@@ -369,7 +383,10 @@ export default function ModalManagerPayroll({ id, op, idGrupo }) {
   }, [dataDos, op, idGrupo]);
 
   useEffect(() => {
-    if (op === 0) setTemporal(false);
+    if (op === 0) {
+      setTemporal(false);
+      if (pinRef.current) pinRef.current.value = "0000";
+    }
   }, [op]);
 
   return (
@@ -515,8 +532,6 @@ export default function ModalManagerPayroll({ id, op, idGrupo }) {
               </div>
             </div>
 
-            <br />
-
             <div className="sbTitle">
               <img src={Enterprise} alt="empresa" className="img-sbTitle" />
               Empresa
@@ -573,8 +588,6 @@ export default function ModalManagerPayroll({ id, op, idGrupo }) {
               </div>
             </div>
 
-            <br />
-
             <div className="sbTitle">
               <img src={Pulse} alt="emergencia" className="img-sbTitle" />
               Emergencia
@@ -590,81 +603,114 @@ export default function ModalManagerPayroll({ id, op, idGrupo }) {
             <div className="row">
               <div className="columA">Contacto Principal</div>
               <div className="columB">
-                <textarea name="emergenciaPrincipal" className="input-normal-texbloc" ref={contactoPrincipalRef}></textarea>
+                <textarea name="emergenciaPrincipal" className="input-normal-texbloc input-normal-texbloc-small" ref={contactoPrincipalRef}></textarea>
               </div>
             </div>
 
             <div className="row">
               <div className="columA">Contacto Secundario</div>
               <div className="columB">
-                <textarea name="emergenciaSecundario" className="input-normal-texbloc" ref={contactoSecundarioRef}></textarea>
+                <textarea name="emergenciaSecundario" className="input-normal-texbloc input-normal-texbloc-small" ref={contactoSecundarioRef}></textarea>
               </div>
             </div>
+
+            <div className="sbTitle sbTitleSec">
+              <img src={Lock} alt="seguridad" className="img-sbTitle" />
+              Seguridad de cuenta
+            </div>
+
+            <div className="row rowPin">
+              <div className="columA">PIN de equipos</div>
+              <div className="columB">
+                <input
+                  type="text"
+                  name="pin"
+                  className="input-normal"
+                  ref={pinRef}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={4}
+                  placeholder="0000"
+                  aria-label="PIN de equipos"
+                  onInput={(e) => {
+                    e.currentTarget.value = e.currentTarget.value
+                      .replace(/\D+/g, "")
+                      .slice(0, 4);
+                  }}
+                />
+              </div>
+            </div>
+
+            <p className="pinAyuda">
+              4 dígitos · inicial 0000 · GM-Activos: cédula + PIN
+            </p>
           </div>
 
           {/* COLUMNA 3: Imagen, Estado, Mainplanner y Guardado */}
           <div className="column3">
-            {/* Input de archivo oculto que se activa al hacer clic en el lápiz o la foto */}
-            <input 
-              type="file" 
-              ref={fileInputRef} 
-              style={{ display: "none" }} 
-              accept="image/*" 
-              onChange={handleImageChange} 
-            />
+            <div className="column3Body">
+              {/* Input de archivo oculto que se activa al hacer clic en el lápiz o la foto */}
+              <input 
+                type="file" 
+                ref={fileInputRef} 
+                style={{ display: "none" }} 
+                accept="image/*" 
+                onChange={handleImageChange} 
+              />
 
-            {/* Imagen de perfil */}
-            <img 
-              src={foto} 
-              alt="User" 
-              className={estado ? "img-user" : "userSepia"} 
-              style={{ cursor: "pointer" }}
-              onClick={() => fileInputRef.current.click()}
-            />
+              {/* Imagen de perfil */}
+              <img 
+                src={foto} 
+                alt="User" 
+                className={estado ? "img-user" : "userSepia"} 
+                style={{ cursor: "pointer" }}
+                onClick={() => fileInputRef.current.click()}
+              />
             
-            {/* Icono del lápiz para activar la selección de imagen */}
-            <img 
-              src={Pencil} 
-              alt="Edit Photo" 
-              className="img-editPhoto" 
-              onClick={() => fileInputRef.current.click()}
-            />  
+              {/* Icono del lápiz para activar la selección de imagen */}
+              <img 
+                src={Pencil} 
+                alt="Edit Photo" 
+                className="img-editPhoto" 
+                onClick={() => fileInputRef.current.click()}
+              />  
 
-            <h3>{op == 0 ? "----------------------------" : `${dataDos.nombres || ""} ${dataDos.apellidos || ""}`}</h3>
+              <h3>{op == 0 ? "----------------------------" : `${dataDos.nombres || ""} ${dataDos.apellidos || ""}`}</h3>
             
-            <div className={estado ? "estadoUp" : "estadoDown"}>
-              {estado ? "Activo" : "Inactivo"}
-            </div>
-
-            <div className="row2">
-              <div className="columB">
-                <select name="Estado" className="input-normal2" ref={estadoRef} onChange={modifyEstate}>
-                  <option value={"true"}>Activo</option>
-                  <option value={"false"}>Inactivo</option>
-                </select>
+              <div className={estado ? "estadoUp" : "estadoDown"}>
+                {estado ? "Activo" : "Inactivo"}
               </div>
-            </div>
 
-            <div className="etiqueta">Mainplanner</div>
-            <div className="row2">
-              <div className="columB">
-                <select name="Mainplanner" className="input-normal2" ref={mainplannerRef}>
-                  <option value={"Main planner 1"}>Main planner 1</option>
-                  <option value={"Main planner 2"}>Main planner 2</option>
-                </select>
+              <div className="row2">
+                <div className="columB">
+                  <select name="Estado" className="input-normal2" ref={estadoRef} onChange={modifyEstate}>
+                    <option value={"true"}>Activo</option>
+                    <option value={"false"}>Inactivo</option>
+                  </select>
+                </div>
               </div>
-            </div>
 
-            <div className="etiqueta">Sub Grupo</div>
-            <div className="row2">
-              <div className="columB">
-                <select name="subgrupo" className="input-normal2" ref={sbRef}>
-                  {Array.from({ length: 30 }, (_, i) => i + 1).map((num) => (
-                    <option key={num} value={num}>
-                      {num}
-                    </option>
-                  ))}
-                </select>
+              <div className="etiqueta">Mainplanner</div>
+              <div className="row2">
+                <div className="columB">
+                  <select name="Mainplanner" className="input-normal2" ref={mainplannerRef}>
+                    <option value={"Main planner 1"}>Main planner 1</option>
+                    <option value={"Main planner 2"}>Main planner 2</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="etiqueta">Sub Grupo</div>
+              <div className="row2">
+                <div className="columB">
+                  <select name="subgrupo" className="input-normal2" ref={sbRef}>
+                    {Array.from({ length: 30 }, (_, i) => i + 1).map((num) => (
+                      <option key={num} value={num}>
+                        {num}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
 

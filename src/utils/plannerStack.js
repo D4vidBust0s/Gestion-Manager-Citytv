@@ -16,8 +16,8 @@ import {
   minutosEntreFechas,
   duracionPrograma,
   duracionItemStack,
-} from "./stackDuration";
-import { idProgrammerDeTurno } from "./programmerTurno";
+} from "./stackDuration.js";
+import { idProgrammerDeTurno } from "./programmerTurno.js";
 
 /* ==========================================
    FECHAS
@@ -164,11 +164,13 @@ export const estadoDelDia = ({
   breaks = [],
   iduser,
   fecha,
+  descansoPorRotacion = false,
 } = {}) => {
   if (compensatorioEnFecha(compensatorios, iduser, fecha)) {
     return "compensatorio";
   }
-  if (rangoCubreFecha(breaks, iduser, fecha)) {
+  //El descanso puede venir registrado o de la propia rotación (esquema Descanso).
+  if (descansoPorRotacion || rangoCubreFecha(breaks, iduser, fecha)) {
     return "descanso";
   }
 

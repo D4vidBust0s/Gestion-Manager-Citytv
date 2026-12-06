@@ -92,6 +92,7 @@ export const payrollApi = {
   getAll: (config) =>
     api.get("/payroll", config).then((response) => response.data),
 
+  /** Ficha individual: única lectura de nómina que incluye `pin`. */
   getById: (id, config) =>
     api.get(`/payroll/${id}`, config).then((response) => response.data),
 

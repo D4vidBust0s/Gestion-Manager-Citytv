@@ -34,10 +34,14 @@
         }
 
         .column2{
-            
+             
             width: 35%;
             height: 100%;
             padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            overflow: hidden;
 
         }
 
@@ -49,6 +53,14 @@
             flex-direction: column;
             
             align-items: center;
+            overflow: hidden;
+
+            .column3Body{
+                width: 100%;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+            }
         }
     }
 
@@ -144,6 +156,14 @@
         padding:.4rem;
     }
 
+    .input-normal-texbloc-small{
+        height: 2.2rem;
+        min-height: 2.2rem;
+        padding: .35rem .4rem;
+        line-height: 1.2;
+        resize: vertical;
+    }
+
 
 
     .img-Calendar{
@@ -199,14 +219,71 @@
         gap: .5rem;
         width: auto;
         height: auto;
-        position: absolute;
+        margin-top: .5rem;
+        padding: .15rem .5rem;
         background:#547725;
-        bottom: 10%;
         border-radius: .5rem;
+        flex-shrink: 0;
     }
 
     .etiqueta{
         margin-top: 2rem;
+    }
+
+    .column3 .etiqueta{
+        margin-top: .85rem;
+        line-height: 1.2;
+        text-align: center;
+    }
+
+    .column3 .row2{
+        margin-top: .3rem;
+    }
+
+    .column2 .sbTitle{
+        margin-top: .8rem;
+        flex-shrink: 0;
+    }
+
+    .column2 .sbTitle:first-child{
+        margin-top: 0;
+    }
+
+    .column2 .row{
+        flex-shrink: 0;
+    }
+
+    .pinAyuda{
+        width: 55%;
+        margin: .15rem 0 0 45%;
+        padding-left: .4rem;
+        font-size: .72rem;
+        line-height: 1.2;
+        color: #DADADA;
+    }
+
+    .column2 .rowPin .input-normal{
+        text-align: center;
+        font-weight: 600;
+        letter-spacing: .25rem;
+    }
+
+    .column3Body .img-user,
+    .column3Body .userSepia,
+    .column3Body .img-editPhoto,
+    .column3Body h3{
+        flex-shrink: 0;
+    }
+
+    .column3Body h3{
+        max-width: 100%;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
+
+    .column3 .seccionButons2{
+        margin-top: auto;
+        flex-shrink: 0;
     }
 
     .userSepia{
@@ -217,4 +294,30 @@
         filter: grayscale(100%);
     }
    
+}
+
+/* En pantallas de poca altura se compacta la ficha para que todo quepa sin scroll */
+@media (max-height: 940px){
+    .containerGestionPersonal .cuerpoModalPayroll{
+        padding: 1rem 2rem;
+    }
+
+    .containerGestionPersonal .img-user,
+    .containerGestionPersonal .userSepia{
+        width: 9.5rem;
+        height: 9.5rem;
+    }
+
+    .containerGestionPersonal .column2 .columA,
+    .containerGestionPersonal .column2 .columB{
+        padding-top: 1.5%;
+    }
+
+    .containerGestionPersonal .column2 .sbTitle{
+        margin-top: .6rem;
+    }
+
+    .containerGestionPersonal .column3 .etiqueta{
+        margin-top: .6rem;
+    }
 }

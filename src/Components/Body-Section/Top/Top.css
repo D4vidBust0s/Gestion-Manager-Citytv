@@ -292,6 +292,20 @@
   color: #fff;
 }
 
+.modal-content .rol-readonly {
+  margin: 0;
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid #444;
+  background: #111;
+  color: #fff;
+}
+
+.modal-content .rol-help {
+  color: #a7a7a7;
+  font-size: 0.7rem;
+}
+
 .modal-buttons {
   display: flex;
   justify-content: flex-end;

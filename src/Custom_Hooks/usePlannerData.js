@@ -15,7 +15,7 @@ import { programsApi } from "../api/programs";
 import { projectionsApi } from "../api/projections";
 import { recessApi } from "../api/recess";
 import { rotationsApi } from "../api/rotations";
-import { rotationsManagerApi } from "../api/rotationsManager";
+import { rotationsManagerApi, rotationsManagerFsApi } from "../api/rotationsManager";
 import { rulesApi } from "../api/rules";
 import { savedStacksApi } from "../api/savedStacks";
 import { shiftsApi } from "../api/shifts";
@@ -152,6 +152,7 @@ export const usePlannerData = ({
   const [payroll, setPayroll] = useState([]);
   const [rotations, setRotations] = useState([]);
   const [rotationsManager, setRotationsManager] = useState([]);
+  const [rotationsManagerFs, setRotationsManagerFs] = useState([]);
   const [stacks, setStacks] = useState([]);
   const [shiftsFull, setShiftsFull] = useState([]);
   const [substitutions, setSubstitutions] = useState([]);
@@ -495,6 +496,12 @@ export const usePlannerData = ({
       (signal) => rotationsManagerApi.getAll({ signal }),
       setRotationsManager,
       "Error al cargar el estado de las rotaciones"
+    );
+    cargarRecurso(
+      "rotationsManagerFs",
+      (signal) => rotationsManagerFsApi.getAll({ signal }),
+      setRotationsManagerFs,
+      "Error al cargar el estado de las rotaciones de fin de semana"
     );
     cargarRecurso(
       "stacks",
@@ -1160,6 +1167,7 @@ export const usePlannerData = ({
     payroll,
     rotations,
     rotationsManager,
+    rotationsManagerFs,
     stacks,
     shiftsFull,
     substitutions,

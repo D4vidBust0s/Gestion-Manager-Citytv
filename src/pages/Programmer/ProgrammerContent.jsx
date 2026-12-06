@@ -656,7 +656,7 @@ export default function ProgrammerContent() {
       const resultado = await Swal.fire({
         icon: "warning",
         title: `¿Eliminar "${requerimiento.nombreVisible}"?`,
-        text: "Si el programador ya tiene turnos programados, esos turnos no se eliminarán y quedarán sin referencia. Esta acción no se puede deshacer.",
+        text: "Se eliminarán los turnos directos creados desde esta ficha. Los turnos del planner quedarán sin referencia. Si tiene equipos entregados en GM-Activos, no se podrá eliminar hasta cerrar las Assignments. Esta acción no se puede deshacer.",
         showCancelButton: true,
         confirmButtonText: "Sí, eliminar",
         cancelButtonText: "Cancelar",

@@ -403,11 +403,30 @@ export default function RequirementsContent() {
         return;
       }
 
-      toast.success(
-        modalFormulario.modo === "editar"
-          ? "Solicitud actualizada"
-          : "Solicitud creada"
-      );
+      if (modalFormulario.modo === "editar") {
+        const impacto = respuesta.impacto;
+        const estadoAnterior = modalFormulario.solicitud?.estado;
+
+        if (impacto?.reabierta) {
+          const liberadas = Number(impacto.reservasLiberadas) || 0;
+          const mensaje =
+            estadoAnterior === "Rechazada"
+              ? "La solicitud volvió a Pendiente para una nueva revisión."
+              : `La solicitud volvió a Pendiente${
+                  liberadas > 0
+                    ? ` y se liberaron ${liberadas} reserva(s)`
+                    : ""
+                } porque cambió fecha, horario, personal o equipos.`;
+
+          toast(mensaje, { icon: "⚠️", duration: 7000 });
+        } else {
+          toast.success(
+            "Solicitud actualizada. Se conservaron la aprobación y las reservas."
+          );
+        }
+      } else {
+        toast.success("Solicitud creada");
+      }
 
       if (respuesta.solicitud?.id) {
         setSolicitudActivaId(respuesta.solicitud.id);
@@ -425,7 +444,7 @@ export default function RequirementsContent() {
     const resultado = await Swal.fire({
       icon: "warning",
       title: `¿Eliminar "${solicitudActiva.nombre}"?`,
-      text: "Se liberarán sus reservas de equipos. Esta acción no se puede deshacer.",
+      text: "Se liberarán sus reservas de equipos. Si tiene equipos entregados en GM-Activos, no se podrá eliminar hasta cerrar las Assignments. El historial de entregas y casos se conserva. Esta acción no se puede deshacer.",
       showCancelButton: true,
       confirmButtonText: "Sí, eliminar",
       cancelButtonText: "Cancelar",
@@ -444,7 +463,12 @@ export default function RequirementsContent() {
       return;
     }
 
-    toast.success("Solicitud eliminada");
+    const liberadas = Number(respuesta.impacto?.reservasLiberadas) || 0;
+    toast.success(
+      liberadas > 0
+        ? `Solicitud eliminada. Se liberaron ${liberadas} reserva(s).`
+        : "Solicitud eliminada"
+    );
     setSolicitudActivaId(null);
   };
 

@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import PropTypes from 'prop-types';
 import { useLocation } from 'react-router-dom';
 import menu from '../../../assets/menu.svg';
 import defaultAvatar from '../../../assets/avatar.webp';
 import { useUserActivity, DEFAULT_IDLE_TIMEOUT_MS } from '../../../hooks/useUserActivity';
+import { usersApi } from '../../../api/users';
 import PlannerStatus from './PlannerStatus/PlannerStatus';
 import EvaluationPeriod from './EvaluationPeriod/EvaluationPeriod';
 import TaskReminderIndicator from './TaskReminderIndicator';
@@ -29,7 +29,6 @@ function Top({ sidebarCollapsed = false, onToggleSidebar, idleTimeoutMs = DEFAUL
   const [formData, setFormData] = useState({
     nombres: '',
     apellidos: '',
-    rol: 'Administrador',
     currentPassword: '',
     newPassword: '',
     imagen: ''
@@ -51,7 +50,6 @@ function Top({ sidebarCollapsed = false, onToggleSidebar, idleTimeoutMs = DEFAUL
         setFormData({
           nombres: parsedUser.nombres || '',
           apellidos: parsedUser.apellidos || '',
-          rol: parsedUser.rol || 'Administrador',
           currentPassword: '',
           newPassword: '',
           imagen: parsedUser.imagen || ''
@@ -88,25 +86,25 @@ function Top({ sidebarCollapsed = false, onToggleSidebar, idleTimeoutMs = DEFAUL
   const handleUpdateSubmit = async (e) => {
     e.preventDefault();
     try {
-      const response = await axios.put(`http://localhost:3000/api/auth/user/${userData.id}`, formData);
-      
+      const { user } = await usersApi.update(userData.id, formData);
+
       toast.success("¡Perfil actualizado con éxito!");
-      
+
       // Actualizar localStorage
-      localStorage.setItem("userAuth", JSON.stringify(response.data.user));
+      localStorage.setItem("userAuth", JSON.stringify(user));
 
       // Avisar al resto de la interfaz (chat y demás listados) que el perfil cambió
       window.dispatchEvent(
-        new CustomEvent("userProfileUpdated", { detail: response.data.user })
+        new CustomEvent("userProfileUpdated", { detail: user })
       );
-      
+
       // Actualizar estado en pantalla
       setUserData({
-        id: response.data.user.id,
-        nombres: response.data.user.nombres,
-        apellidos: response.data.user.apellidos,
-        rol: response.data.user.rol,
-        avatar: response.data.user.imagen || defaultAvatar
+        id: user.id,
+        nombres: user.nombres,
+        apellidos: user.apellidos,
+        rol: user.rol,
+        avatar: user.imagen || defaultAvatar
       });
 
       // Limpiar campos de contraseña y cerrar modal
@@ -183,15 +181,13 @@ function Top({ sidebarCollapsed = false, onToggleSidebar, idleTimeoutMs = DEFAUL
 
               <div className="input-group">
                 <label>Rol</label>
-                <select 
-                  value={formData.rol} 
-                  onChange={(e) => setFormData({ ...formData, rol: e.target.value })}
-                  className="input-select"
-                >
-                  <option value="Administrador">Administrador</option>
-                  <option value="Ingeniero">Ingeniero</option>
-                  <option value="Administrativo">Administrativo</option>
-                </select>
+                {/* El rol define el acceso al sistema: se muestra, no se edita */}
+                <p className="rol-readonly" title="El rol se administra desde System → Users">
+                  {userData.rol}
+                </p>
+                <small className="rol-help">
+                  El rol se administra desde System → Users.
+                </small>
               </div>
 
               <div className="input-group">

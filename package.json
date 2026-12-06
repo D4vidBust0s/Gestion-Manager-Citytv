@@ -10,12 +10,20 @@
     "lint": "eslint src --ext js,jsx --report-unused-disable-directives --max-warnings 0",
     "test:programmer": "node --test src/pages/Programmer/programmerPermissions.test.js src/pages/Programmer/programmerInheritance.test.js src/pages/Programmer/programmerTime.test.js src/pages/Programmer/programmerEquipment.test.js src/pages/Programmer/programmerStatus.test.js",
     "test:requirements": "node --test src/pages/Requirements/requirementsYears.test.js",
+    "test:users": "node --test src/config/roles.test.js",
     "test:equipment": "node --test src/Components/Equipment/equipmentCatalogFilters.test.js",
     "test:activos": "node --test src/pages/Activos/activosView.test.js",
+    "test:rotation": "node --test src/utils/rotationForecast.test.js",
+    "test:special-rotations": "node --test src/utils/specialRotations.test.js",
+    "test:replication": "node --test src/utils/replicationDayType.test.js",
+    "test:programdays": "node --test src/utils/programDays.test.js",
+    "test:inquiries": "node --test src/pages/Inquiries/inquiryPeriods.test.js src/pages/Inquiries/inquiriesCatalog.test.js src/utils/export/dataset.test.js",
     "preview": "vite preview"
   },
   "dependencies": {
     "axios": "^1.4.0",
+    "jspdf": "^2.5.2",
+    "jspdf-autotable": "^3.8.4",
     "prop-types": "^15.8.1",
     "react": "^18.2.0",
     "react-datepicker": "^4.16.0",
@@ -25,7 +33,8 @@
     "react-router-dom": "^6.13.0",
     "socket.io-client": "^4.8.4",
     "styled-components": "^6.3.9",
-    "sweetalert2": "^11.6.13"
+    "sweetalert2": "^11.6.13",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@types/react": "^18.0.37",

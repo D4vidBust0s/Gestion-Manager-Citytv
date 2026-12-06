@@ -115,9 +115,18 @@ export default function ChatPage() {
       ));
     };
 
+    // Un alta o una baja cambia el directorio completo: se vuelve a consultar.
+    const alCambiarDirectorio = () => cargarUsuarios();
+
     socket.on("usuario_actualizado", alActualizarUsuario);
-    return () => socket.off("usuario_actualizado", alActualizarUsuario);
-  }, [socket]);
+    socket.on("usuario_creado", alCambiarDirectorio);
+    socket.on("usuario_eliminado", alCambiarDirectorio);
+    return () => {
+      socket.off("usuario_actualizado", alActualizarUsuario);
+      socket.off("usuario_creado", alCambiarDirectorio);
+      socket.off("usuario_eliminado", alCambiarDirectorio);
+    };
+  }, [socket, cargarUsuarios]);
 
   const obtenerNombreRemitente = (remitenteObj, currentUserId) => {
     if (!remitenteObj) return "Compañero";

@@ -40,6 +40,69 @@
   font-size: 0.9rem;
 }
 
+/* Filtros de la lista de novedades */
+.novelties-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  background: #ffffff;
+  padding: 1rem 1.25rem;
+  border-radius: 12px;
+  border: 1px solid #eaeaea;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
+.novelties-filters__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.novelties-filters .form-control {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.novelties-filter-search {
+  flex: 2 1 240px;
+}
+
+.btn-filter {
+  padding: 0.55rem 0.9rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-filter:hover:not(:disabled) {
+  border-color: #00094B;
+  color: #00094B;
+}
+
+.btn-filter:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-filter--clear {
+  border-color: #fca5a5;
+  color: #991b1b;
+  background: #fff5f5;
+}
+
+.novelties-count {
+  margin-left: auto;
+  color: #64748b;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 /* Estilos de Formulario Rapido */
 .quick-novelty-form {
   display: flex;

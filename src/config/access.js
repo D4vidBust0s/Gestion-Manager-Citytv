@@ -5,7 +5,7 @@
  * El almacén no entra aquí: su sistema es GM-Activos. Ver D-032.
  */
 
-export const ROLES_ALMACEN = ["Almacenista", "Almaceneista"];
+export const ROLES_ALMACEN = ["Almacenista"];
 
 const normalizarRol = (valor) => String(valor ?? "").trim().toLowerCase();
 

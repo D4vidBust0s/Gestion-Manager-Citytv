@@ -355,12 +355,12 @@ export function RequirementsProvider({ children }) {
     if (!solicitud) return { ok: false, mensaje: "La solicitud no existe" };
 
     try {
-      await requirementsApi.update(id, {
+      const actualizada = await requirementsApi.update(id, {
         ...payload,
         revision: solicitud.revision,
       });
       await recargarSolicitudes();
-      return { ok: true };
+      return { ok: true, impacto: actualizada?.impacto ?? null };
     } catch (error) {
       return {
         ok: false,
@@ -371,9 +371,9 @@ export function RequirementsProvider({ children }) {
 
   const eliminarSolicitud = async (id) => {
     try {
-      await requirementsApi.remove(id);
+      const respuesta = await requirementsApi.remove(id);
       await recargarSolicitudes();
-      return { ok: true };
+      return { ok: true, impacto: respuesta?.impacto ?? null };
     } catch (error) {
       return {
         ok: false,

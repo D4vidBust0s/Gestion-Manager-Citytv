@@ -738,7 +738,8 @@ const RotationsContent = () => {
         tipo: "Fin de Semana",
         order: orderValue,
         excluir: excluirFS,
-        descanso: coffeeFS
+        descanso: coffeeFS,
+        stack: []
       });
 
       await Promise.all([

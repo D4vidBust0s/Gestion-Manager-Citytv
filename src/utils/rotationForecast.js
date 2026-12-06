@@ -1,4 +1,4 @@
-import { aFecha } from "./plannerStack";
+import { aFecha } from "./plannerStack.js";
 
 const idDe = (registro) =>
   registro?._id ?? registro?.id ?? registro?.userId ?? "";
@@ -6,8 +6,10 @@ const idDe = (registro) =>
 const idUsuarioDe = (registro) =>
   registro?.userId ?? registro?.ID_user ?? registro?.idUser ?? "";
 
-const esFijo = (valor) =>
-  valor === true || valor === "true" || valor === 1;
+const esVerdadero = (valor) =>
+  valor === true || valor === "true" || valor === 1 || valor === "1";
+
+const esFijo = (valor) => esVerdadero(valor);
 
 const tieneSchemaValido = (registro) => {
   const schemaId = String(registro?.schemaId ?? "").trim();
@@ -31,6 +33,28 @@ const ordenDeEsquema = (rotation) => rotation?.Order ?? rotation?.order;
 const tipoDeEsquema = (rotation) => rotation?.Tipo ?? rotation?.tipo ?? "";
 
 const nombreDeEsquema = (rotation) => rotation?.Nombre ?? rotation?.nombre;
+
+/** Un esquema de descanso no tiene horas ni stack: la rotación lo marca. */
+export const esEsquemaDescanso = (esquema) => {
+  if (!esquema) return false;
+
+  const bandera = esquema?.Descanso ?? esquema?.descanso;
+  if (esVerdadero(bandera)) return true;
+
+  return String(nombreDeEsquema(esquema) ?? "")
+    .toLowerCase()
+    .includes("descanso");
+};
+
+const esEsquemaFinDeSemana = (esquema) => {
+  const tipo = String(tipoDeEsquema(esquema)).toLowerCase();
+
+  if (tipo.includes("fin")) return true;
+  if (tipo.includes("entre")) return false;
+
+  //Sin tipo explícito, un esquema de descanso solo puede ser de fin de semana.
+  return esEsquemaDescanso(esquema);
+};
 
 const inicioDelDia = (fecha) => {
   const valor = aFecha(fecha);
@@ -56,6 +80,29 @@ const semanasCompletas = (desde, hasta) => {
   return dias > 0 ? Math.floor(dias / 7) : 0;
 };
 
+/**
+ * Domingos transcurridos entre el dayKey y la fecha objetivo.
+ * Es la regla histórica de la rotación de fin de semana (despuesFS/cicloFS):
+ * la rotación avanza cada domingo, no cada lunes.
+ */
+const domingosTranscurridos = (desde, hasta) => {
+  const inicio = inicioDelDia(desde);
+  const fin = inicioDelDia(hasta);
+  if (!inicio || !fin || fin < inicio) return 0;
+
+  const dias = Math.floor(
+    (Date.UTC(fin.getFullYear(), fin.getMonth(), fin.getDate()) -
+      Date.UTC(inicio.getFullYear(), inicio.getMonth(), inicio.getDate())) /
+      (1000 * 60 * 60 * 24)
+  );
+
+  //Primer domingo estrictamente posterior al dayKey.
+  const primerDomingo = 7 - inicio.getDay() || 7;
+  if (dias < primerDomingo) return 0;
+
+  return 1 + Math.floor((dias - primerDomingo) / 7);
+};
+
 const buscarRegistro = (registros, userId, grupoId) =>
   (Array.isArray(registros) ? registros : []).find(
     (registro) =>
@@ -65,22 +112,29 @@ const buscarRegistro = (registros, userId, grupoId) =>
 
 const buscarEsquema = ({ rotations, grupoId, indice, finDeSemana }) => {
   const delGrupo = (Array.isArray(rotations) ? rotations : []).filter(
-    (rotation) =>
-      String(grupoDeEsquema(rotation)) === String(grupoId)
+    (rotation) => String(grupoDeEsquema(rotation)) === String(grupoId)
   );
 
   const porOrden = delGrupo.filter(
     (rotation) => Number(ordenDeEsquema(rotation)) === Number(indice)
   );
 
-  const tipoBuscado = finDeSemana ? "fin" : "entre";
-  const delTipo = porOrden.find((rotation) =>
-    String(tipoDeEsquema(rotation))
-      .toLowerCase()
-      .includes(tipoBuscado)
-  );
+  if (finDeSemana) {
+    //Un descanso de fin de semana manda sobre el turno del mismo orden.
+    return (
+      porOrden.find(esEsquemaDescanso) ??
+      porOrden.find(esEsquemaFinDeSemana) ??
+      null
+    );
+  }
 
-  return delTipo ?? porOrden[0] ?? null;
+  return (
+    porOrden.find((rotation) =>
+      String(tipoDeEsquema(rotation)).toLowerCase().includes("entre")
+    ) ??
+    porOrden[0] ??
+    null
+  );
 };
 
 const inicioDeEsquema = (esquema) =>
@@ -89,14 +143,41 @@ const inicioDeEsquema = (esquema) =>
 const finDeEsquema = (esquema) =>
   esquema?.HoraFinal ?? esquema?.horaFin ?? esquema?.End ?? null;
 
+const sinRotacion = (tipo) => ({
+  estado: "sin-rotacion",
+  tipo,
+  esDescanso: false,
+  esFijo: false,
+  semanas: 0,
+  schemaId: "",
+  nombreTurno: "",
+  horaInicio: null,
+  horaFin: null,
+  dayKey: null,
+});
+
+const descansoDe = ({ tipo, semanas, esquema, dayKey }) => ({
+  estado: "descanso",
+  tipo,
+  esDescanso: true,
+  esFijo: false,
+  semanas,
+  schemaId: idDe(esquema),
+  nombreTurno: nombreDeEsquema(esquema) ?? "Descanso",
+  horaInicio: null,
+  horaFin: null,
+  dayKey,
+});
+
 /**
  * Proyección del turno de un trabajador para una fecha.
  *
- * Replica el criterio de ModalPlanner1 (Pronostico/ciclo/despues):
- * - Fijo: conserva su esquema.
- * - Variable: avanza por la secuencia única de índices del grupo según las
- *   semanas completas transcurridas desde el dayKey.
- * - En fin de semana se prefieren los registros de rotationsmanager-fs.
+ * - Entre semana usa rotationsManager y respeta el turno fijo.
+ * - Sábado y domingo usan rotationsManagerFs (sin turno fijo) y avanzan por
+ *   domingos transcurridos desde el dayKey, igual que la rotación histórica.
+ * - Un esquema de descanso devuelve estado "descanso": no hay horas ni stack.
+ * - Si el grupo no tiene configuración de fin de semana, el fin de semana queda
+ *   "sin rotación" (no se reutiliza la programación entre semana).
  */
 export const proyectarRotacion = ({
   persona,
@@ -111,68 +192,72 @@ export const proyectarRotacion = ({
   const grupo = grupoId ?? persona?.grupoID ?? persona?.GrupoID ?? persona?.grupo;
 
   if (!userId || !objetivo) {
-    return { estado: "sin-rotacion" };
+    return sinRotacion("es");
   }
 
   const finDeSemana = esFinDeSemana(objetivo);
-  const registroFs = finDeSemana
-    ? buscarRegistro(rotationsManagerFs, userId, grupo)
-    : null;
-  const registroRegular = buscarRegistro(rotationsManager, userId, grupo);
-  const usarFinDeSemana = tieneSchemaValido(registroFs);
+  const tipo = finDeSemana ? "fs" : "es";
 
-  // Solo se usa la rotación de fin de semana cuando tiene un esquema real.
-  // Si la tabla FS está vacía, se replica el criterio de ModalPlanner1 y se
-  // cae a la rotación entre semana.
-  const registro = usarFinDeSemana ? registroFs : registroRegular;
+  const registro = buscarRegistro(
+    finDeSemana ? rotationsManagerFs : rotationsManager,
+    userId,
+    grupo
+  );
 
   if (!registro || !tieneSchemaValido(registro)) {
-    return { estado: "sin-rotacion" };
+    return sinRotacion(tipo);
   }
 
   const dayKey = aFecha(registro?.dayKey);
-  const fijo = esFijo(registro?.fijo);
+  //El turno fijo solo existe entre semana: en fin de semana la rotación avanza.
+  const fijo = tipo === "es" && esFijo(registro?.fijo);
+  const schemaId = registro?.schemaId ?? "";
   const esquemaBase = (Array.isArray(rotations) ? rotations : []).find(
-    (rotation) => String(idDe(rotation)) === String(registro?.schemaId)
+    (rotation) => String(idDe(rotation)) === String(schemaId)
   );
-  const base = {
-    esFijo: fijo,
-    dayKey,
-    schemaId: registro?.schemaId ?? "",
-    nombreTurno: registro?.SchemaName ?? "Sin esquema",
-    horaInicio: inicioDeEsquema(esquemaBase),
-    horaFin: finDeEsquema(esquemaBase),
-  };
 
   const diaObjetivo = inicioDelDia(objetivo);
   const diaClave = inicioDelDia(dayKey);
+  const antes = Boolean(diaClave && diaObjetivo && diaObjetivo < diaClave);
+  const semanas = antes || !diaClave ? 0 : semanasCompletas(diaClave, objetivo);
+  //En fin de semana se conserva la regla original: la rotación avanza con los
+  //domingos transcurridos (el sábado y el domingo no caen en la misma semana).
+  const desplazamiento =
+    finDeSemana && diaClave && !antes
+      ? domingosTranscurridos(diaClave, objetivo)
+      : semanas;
 
-  if (diaClave && diaObjetivo < diaClave) {
-    return {
-      ...base,
-      estado: "antes",
-      semanas: 0,
-    };
+  const base = {
+    tipo,
+    esDescanso: false,
+    esFijo: fijo,
+    semanas,
+    schemaId,
+    nombreTurno: registro?.SchemaName ?? "Sin esquema",
+    horaInicio: inicioDeEsquema(esquemaBase),
+    horaFin: finDeEsquema(esquemaBase),
+    dayKey,
+  };
+
+  if (antes) {
+    return { ...base, estado: "antes" };
   }
 
   if (fijo) {
-    return {
-      ...base,
-      estado: "ok",
-      semanas: diaClave ? semanasCompletas(diaClave, diaObjetivo) : 0,
-    };
+    return { ...base, estado: "ok" };
   }
 
-  const semanas = diaClave ? semanasCompletas(diaClave, diaObjetivo) : 0;
+  const origen = finDeSemana ? rotationsManagerFs : rotationsManager;
   const actual = Number(registro?.actual);
 
   const secuencia = [
     ...new Set(
-      (Array.isArray(rotationsManager) ? rotationsManager : [])
+      (Array.isArray(origen) ? origen : [])
         .filter(
           (item) =>
             mismoGrupo(item, grupo) &&
-            !esFijo(item?.fijo) &&
+            //En fin de semana ningún registro queda congelado por fijo.
+            (finDeSemana || !esFijo(item?.fijo)) &&
             Number(item?.actual) !== 0
         )
         .map((item) => Number(item?.actual))
@@ -183,31 +268,62 @@ export const proyectarRotacion = ({
   const posicion = secuencia.indexOf(actual);
 
   if (posicion !== -1 && secuencia.length > 0) {
-    const indice = secuencia[(posicion + semanas) % secuencia.length];
+    const indice =
+      secuencia[(posicion + desplazamiento) % secuencia.length];
     const esquema = buscarEsquema({
       rotations,
       grupoId: grupo,
       indice,
-      finDeSemana: usarFinDeSemana,
+      finDeSemana,
     });
 
-    if (esquema) {
-      return {
-        estado: "ok",
-        esFijo: false,
-        dayKey,
-        semanas,
-        schemaId: idDe(esquema),
-        nombreTurno: nombreDeEsquema(esquema) ?? base.nombreTurno,
-        horaInicio: inicioDeEsquema(esquema),
-        horaFin: finDeEsquema(esquema),
-      };
+    if (!esquema) {
+      return finDeSemana ? sinRotacion(tipo) : { ...base, estado: "ok" };
     }
+
+    if (esEsquemaDescanso(esquema)) {
+      return descansoDe({ tipo, semanas, esquema, dayKey });
+    }
+
+    return {
+      estado: "ok",
+      tipo,
+      esDescanso: false,
+      esFijo: false,
+      semanas,
+      schemaId: idDe(esquema),
+      nombreTurno: nombreDeEsquema(esquema) ?? base.nombreTurno,
+      horaInicio: inicioDeEsquema(esquema),
+      horaFin: finDeEsquema(esquema),
+      dayKey,
+    };
   }
 
-  return {
-    ...base,
-    estado: "ok",
-    semanas,
-  };
+  //Sin índice utilizable (por ejemplo actual = 0) se usa el esquema guardado
+  //solo en fin de semana; entre semana se mantiene el comportamiento previo.
+  if (finDeSemana && !Number.isFinite(actual)) {
+    return esEsquemaDescanso(esquemaBase)
+      ? descansoDe({ tipo, semanas, esquema: esquemaBase, dayKey })
+      : { ...base, estado: "ok" };
+  }
+
+  if (finDeSemana) {
+    return sinRotacion(tipo);
+  }
+
+  return { ...base, estado: "ok" };
+};
+
+/** Etiqueta visible de una proyección. Nunca devuelve undefined. */
+export const etiquetaProyeccion = (proyeccion) => {
+  if (!proyeccion || proyeccion.estado === "sin-rotacion") {
+    return proyeccion?.tipo === "fs"
+      ? "No se ha definido rotación de Fin de semana"
+      : "Sin rotación";
+  }
+
+  if (proyeccion.estado === "antes") return "Respuesta desde antes";
+  if (proyeccion.esDescanso) return "Descanso";
+
+  return String(proyeccion.nombreTurno ?? "").trim() || "Sin rotación";
 };

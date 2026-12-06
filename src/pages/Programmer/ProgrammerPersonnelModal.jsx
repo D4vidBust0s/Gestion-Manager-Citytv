@@ -614,6 +614,8 @@ export default function ProgrammerPersonnelModal({
                               : ""}
                             {fila.rotacion.esFijo ? " · Fijo" : ""}
                           </small>
+                        ) : fila.rotacion.esDescanso ? (
+                          <small>Descanso</small>
                         ) : fila.rotacion.estado === "antes" ? (
                           <small>Antes del día clave</small>
                         ) : fila.turnos.length === 0 ? (
